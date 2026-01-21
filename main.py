@@ -1,35 +1,35 @@
-from fastapi import FastAPI
-from models import Product
-
+from fastapi import FastAPI, Depends, HTTPException
+import services, models, schemas
+from db import get_db, engine 
+from sqlalchemy.orm import Session
 
 app = FastAPI()
 
-@app.get("/")
-def greet():
-    return "Hello world"
+@app.get("/books/", response_model=list[schemas.Book])
+def get_all_books(db: Session = Depends(get_db)):
+    return services.get_books(db)
 
-# list of products with 4 products like phones, laptops, pens, tables
-products = [
-    Product(id=1, name="Phone", description="A smartphone", price=699.99, quantity=50),
-    Product(id=2, name="Laptop", description="A powerful laptop", price=999.99, quantity=30),
-    Product(id=3, name="Pen", description="A blue ink pen", price=1.99, quantity=100),
-    Product(id=4, name="Table", description="A wooden table", price=199.99, quantity=20),
-]
+@app.post("/books/", response_model = schemas.Book)
+def create_new_book(book: schemas.BookCreate, db: Session = Depends(get_db)):
+    return services.create_book(db, book)
 
-@app.get("/products/")
-def get_all_products():
-    return products
+@app.get("/books/{id}",response_model=schemas.Book)
+def get_book_by_id(id: int, db: Session = Depends(get_db)):
+    book_queryset = services.get_book(db, id )
+    if book_queryset:
+        return book_queryset
+    raise HTTPException(status_code=404, detail="Book not found")
 
+@app.put("/book/{id}", response_model = schemas.Book)
+def update_book(book:schemas.BookCreate,id:int, db:Session = Depends(get_db)):
+    db_update = services.update_book(db,book,id)
+    if not db_update:
+        raise HTTPException(status_code = 404 , detail = "Book not found")
+    return db_update
 
-@app.get("/products/{product_id}")
-def get_product_by_id(product_id: int):
-    for product in products:
-        if product.id == product_id:
-            return product
-    return {"error": "Product not found"}
-
-@app.post("/products/")
-def create_product(product: Product):
-    products.append(product)
-    return {"message": "Product created successfully", "product": product}
-    
+@app.delete("/book/{id}", response_model = schemas.Book)
+def delete_book(id:int, db:Session = Depends(get_db)):
+    db_delete = services.delete_book(db,id)
+    if not db_delete:
+        raise HTTPException(status_code = 404 , detail = "Book not found")
+    return db_delete
